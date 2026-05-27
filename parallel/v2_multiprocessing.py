@@ -33,11 +33,6 @@ class ProcessEvaluator:
     Process-based evaluator (V2).
     Evaluates particle fitness in parallel using separate OS processes,
     bypassing the GIL for true parallelism.
-
-    The objective function and particle positions are serialised (pickled)
-    before being sent to each worker process. To reduce this overhead,
-    particles are grouped into batches (chunksize) so fewer IPC calls
-    are made.
     """
 
     def __init__(self, objective: Callable[[np.ndarray], float],
@@ -56,6 +51,10 @@ class ProcessEvaluator:
         self.n_workers = n_workers
         self.chunksize = chunksize
 
+        # create the pool once here and reuse it across all PSO iterations
+        # avoids creating/destroying processes 300 times per run (very slow on Windows)
+        self._executor = ProcessPoolExecutor(max_workers=self.n_workers)
+
     def evaluate(self, positions: np.ndarray) -> np.ndarray:
         """
         Evaluates the fitness of all particles in parallel using processes.
@@ -68,13 +67,16 @@ class ProcessEvaluator:
             batch = [positions[i] for i in range(start, end)]
             batches.append((self.objective, batch))
 
-        # send each batch to a worker process using ProcessPoolExecutor
+        # reuse the persistent pool — no process creation overhead here
         # map() keeps results in order and blocks until all are done
-        with ProcessPoolExecutor(max_workers=self.n_workers) as executor:
-            batch_results = list(executor.map(_evaluate_batch, batches))
+        batch_results = list(self._executor.map(_evaluate_batch, batches))
 
         fitness_list = []
         for batch in batch_results:
             fitness_list.extend(batch)
 
         return np.array(fitness_list)
+
+    def shutdown(self) -> None:
+        """Shuts down the worker pool. Call after the PSO run finishes."""
+        self._executor.shutdown(wait=True)

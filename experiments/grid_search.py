@@ -27,6 +27,8 @@ def run_grid_search(
     grid_params: dict,
     fixed_params: dict,
     seeds: list,
+    evaluator_class=None,
+    evaluator_kwargs: dict = None,
 ) -> list:
     """
     Runs a grid search over the hyperparameters specified in grid_params.
@@ -41,8 +43,13 @@ def run_grid_search(
     grid_params : dict with lists of values to explore
     fixed_params : dict with fixed parameters
     seeds : list of seeds — each combination is run once per seed
+    evaluator_class : evaluator class to use (None = sequential V0)
+    evaluator_kwargs : keyword arguments passed to the evaluator constructor
 
     """
+    if evaluator_kwargs is None:
+        evaluator_kwargs = {}
+
     #extract parameter names and their value lists from the grid
     param_names = list(grid_params.keys())
     param_values = list(grid_params.values())
@@ -68,6 +75,9 @@ def run_grid_search(
         for seed in seeds:
             run_count += 1
 
+            #build evaluator for this run (None = PSO uses its default sequential evaluator)
+            evaluator = evaluator_class(objective, **evaluator_kwargs) if evaluator_class is not None else None
+
             pso = PSO(
                 objective = objective,
                 dim = dim,
@@ -82,10 +92,15 @@ def run_grid_search(
                 stagnation_iters = fixed_params.get("stagnation_iters", None),
                 v_init_scale = fixed_params.get("v_init_scale", 0.1),
                 seed = seed,
+                evaluator = evaluator,
             )
 
             result = pso.run()
             best_fitnesses.append(result["best_fitness"])
+
+            #shut down the worker pool if the evaluator supports it (V2)
+            if evaluator is not None and hasattr(evaluator, "shutdown"):
+                evaluator.shutdown()
 
         #metric: mean best fitness across all seeds for this combination
         results.append({

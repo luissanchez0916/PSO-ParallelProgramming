@@ -1,0 +1,26 @@
+{
+  "config": {
+    "variant": "V1_threading",
+    "objective": "sphere",
+    "dim": 30,
+    "lower": -5.12,
+    "upper": 5.12,
+    "seed": 0,
+    "t_total": 0.31451339996419847,
+    "n_particles": 50,
+    "w": 0.7298,
+    "c1": 1.49618,
+    "c2": 1.49618,
+    "max_iters": 150,
+    "tol": null,
+    "stagnation_iters": null,
+    "v_init_scale": 0.1
+  },
+  "system": {
+    "platform": "Windows-11-10.0.26200-SP0",
+    "python_version": "3.13.1",
+    "processor": "Intel64 Family 6 Model 186 Stepping 3, GenuineIntel",
+    "cpu_count": 12
+  },
+  "timestamp": "2026-05-27T23:05:44"
+}

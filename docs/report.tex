@@ -1,0 +1,609 @@
+\documentclass[12pt, a4paper]{article}
+
+% ── Paquetes ──────────────────────────────────────────────────────────────────
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish]{babel}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{hyperref}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{parskip}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+
+% ── Configuración de listings (código) ────────────────────────────────────────
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.97,0.97,0.97}
+
+\lstdefinestyle{pystyle}{
+    backgroundcolor=\color{backcolour},
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{blue},
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\footnotesize,
+    breakatwhitespace=false,
+    breaklines=true,
+    captionpos=b,
+    keepspaces=true,
+    numbers=left,
+    numbersep=5pt,
+    showspaces=false,
+    showstringspaces=false,
+    showtabs=false,
+    tabsize=4,
+    language=Python
+}
+\lstset{style=pystyle}
+
+% ── Configuración de cabecera ─────────────────────────────────────────────────
+\pagestyle{fancy}
+\fancyhf{}
+\rhead{Programación Paralela — PSO}
+\lhead{Luis Sánchez}
+\cfoot{\thepage}
+
+% ── Configuración de hyperref ─────────────────────────────────────────────────
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    urlcolor=blue,
+    citecolor=blue,
+    pdftitle={PSO Parallel Programming},
+    pdfauthor={Luis Sánchez},
+}
+
+% ── Título ────────────────────────────────────────────────────────────────────
+\title{
+    \vspace{2cm}
+    {\Large \textbf{Programación Paralela}} \\[0.5cm]
+    {\large CUNEF Universidad} \\[1.5cm]
+    \rule{\linewidth}{0.5pt} \\[0.4cm]
+    {\LARGE \textbf{Particle Swarm Optimization:}} \\[0.3cm]
+    {\LARGE \textbf{Diseño, Implementación y Comparativa}} \\
+    {\LARGE \textbf{de Estrategias de Paralelismo}} \\[0.4cm]
+    \rule{\linewidth}{0.5pt} \\[2cm]
+}
+\author{
+    \textbf{Luis Sánchez} \\[0.5cm]
+    Ingeniería Informática \\
+    CUNEF Universidad
+}
+\date{}
+
+
+% ══════════════════════════════════════════════════════════════════════════════
+\begin{document}
+% ══════════════════════════════════════════════════════════════════════════════
+
+\maketitle
+\thispagestyle{empty}
+\newpage
+
+% ── Índice ────────────────────────────────────────────────────────────────────
+\tableofcontents
+\newpage
+\listoffigures
+\newpage
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Introducción}
+% ══════════════════════════════════════════════════════════════════════════════
+
+El \textit{Particle Swarm Optimization} (PSO) es un algoritmo metaheurístico de optimización global inspirado en el comportamiento colectivo de bandadas de pájaros y bancos de peces, propuesto originalmente por Kennedy y Eberhart en 1995. El algoritmo mantiene una población de partículas que exploran el espacio de búsqueda guiadas por su mejor posición histórica individual (\textit{pbest}) y la mejor posición encontrada por todo el enjambre (\textit{gbest}).
+
+El objetivo de este trabajo es triple. En primer lugar, diseñar e implementar una solución completa y mantenible de PSO en Python, siguiendo principios de ingeniería del software: arquitectura modular, logging estructurado, persistencia de resultados y reproducibilidad total por semilla. En segundo lugar, utilizar esta implementación como banco de pruebas para comparar distintas estrategias de programación paralela y concurrente aplicadas a la evaluación del \textit{fitness}. En tercer lugar, aplicar el algoritmo a un caso de uso real para demostrar su utilidad práctica más allá de las funciones de benchmark matemáticas.
+
+El documento está organizado de la siguiente forma: la Sección \ref{sec:diseño} describe la arquitectura y las decisiones de diseño; la Sección \ref{sec:variantes} detalla cada variante de paralelismo implementada; la Sección \ref{sec:protocolo} describe el protocolo experimental; la Sección \ref{sec:resultados} recoge los resultados obtenidos; la Sección \ref{sec:discusion} analiza y discute esos resultados; y la Sección \ref{sec:caso} presenta el caso de uso.
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Diseño y Arquitectura}
+\label{sec:diseño}
+% ══════════════════════════════════════════════════════════════════════════════
+
+\subsection{Estructura de módulos}
+
+El proyecto está organizado en siete módulos con responsabilidades claramente separadas:
+
+\begin{table}[H]
+\centering
+\caption{Módulos del proyecto y sus responsabilidades}
+\label{tab:modulos}
+\begin{tabularx}{\textwidth}{lX}
+\toprule
+\textbf{Módulo} & \textbf{Responsabilidad} \\
+\midrule
+\texttt{core/}        & Motor PSO: estado del enjambre, actualización de velocidades y posiciones, criterios de parada, política de bounds. Nunca cambia entre variantes. \\
+\texttt{objectives/}  & Funciones benchmark estándar: Sphere, Rosenbrock, Rastrigin, Ackley. \\
+\texttt{parallel/}    & Implementaciones de los evaluadores de fitness: V0 (secuencial) a V5 (Joblib). \\
+\texttt{experiments/} & Grid search de hiperparámetros usando \texttt{itertools.product}. \\
+\texttt{storage/}     & Persistencia de resultados en disco: \texttt{save.py} y \texttt{load.py}. \\
+\texttt{viz/}         & Visualización: curvas de convergencia, boxplots, speedup chart y animaciones GIF. \\
+\texttt{use\_case/}   & Caso de uso real: optimización energética de un edificio. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+El principio de diseño central es que el \textbf{núcleo PSO nunca cambia entre variantes}. La única diferencia entre V0 y V5 es el objeto \texttt{evaluator} que se inyecta en el constructor de \texttt{PSO}. Este patrón de \textit{Strategy} permite añadir nuevas estrategias de paralelismo sin tocar una sola línea del motor.
+
+\subsection{Interfaces y abstracciones}
+
+Se definen tres abstracciones principales:
+
+\textbf{Evaluador de fitness.} Todos los evaluadores (V0–V5) implementan la misma interfaz: un constructor que recibe la función objetivo y, opcionalmente, parámetros de paralelismo; y un método \texttt{evaluate(positions)} que recibe una matriz $(n\_particles \times dim)$ y devuelve un array $(n\_particles,)$ de valores de fitness. Esta interfaz desacopla completamente el paralelismo de la lógica del PSO.
+
+\textbf{Política de límites.} La clase \texttt{ClampBounds} implementa la estrategia de gestión de límites. Su método \texttt{apply(x, v, lower, upper)} corrige las posiciones y velocidades de las partículas que salen del espacio de búsqueda. La política es inyectable en el constructor de \texttt{PSO}, lo que permite intercambiarla sin modificar el motor.
+
+\textbf{Estado del enjambre.} La clase \texttt{Swarm} (un \texttt{dataclass}) encapsula todo el estado mutable: posiciones \texttt{x}, velocidades \texttt{v}, mejores personales \texttt{pbest\_x}/\texttt{pbest\_f}, y mejor global \texttt{gbest\_x}/\texttt{gbest\_f}. Separar el estado del motor facilita el testing y la trazabilidad.
+
+\subsection{Decisión de política de bounds: clamp}
+
+Se evaluaron tres estrategias de gestión de límites:
+
+\begin{itemize}[noitemsep]
+    \item \textbf{Clamp (elegida):} la partícula se proyecta al borde más cercano y su velocidad en esa dimensión se pone a cero.
+    \item \textbf{Reflect:} la partícula rebota en el borde con velocidad invertida.
+    \item \textbf{Penalty:} la partícula puede salir del espacio pero su fitness es penalizado.
+\end{itemize}
+
+Se eligió \textbf{clamp} por tres razones: (1) garantiza que todas las evaluaciones ocurren dentro del espacio válido, lo que evita evaluar puntos fuera del dominio de las funciones benchmark; (2) es simple de implementar con \texttt{np.clip} en una sola línea vectorizada; (3) es estable — no introduce discontinuidades artificiales en la función objetivo como hace penalty, ni oscilaciones en los bordes como puede hacer reflect en dimensiones altas.
+
+\subsection{Logging y observabilidad}
+
+El sistema de logging usa el módulo estándar de Python con formato estructurado:
+
+\begin{lstlisting}
+%(asctime)s | %(levelname)-8s | %(name)s | %(message)s
+\end{lstlisting}
+
+Cada iteración del PSO registra a nivel \texttt{DEBUG} el número de iteración, el mejor fitness actual y el fitness medio. Al finalizar cada run se registra a nivel \texttt{INFO} el tiempo total, el tiempo de evaluación de fitness y el tiempo de actualización de partículas por separado. Esto permite identificar si el cuello de botella está en la evaluación (donde el paralelismo ayuda) o en la actualización (donde no ayuda porque es secuencial).
+
+La instrumentación de tiempos usa \texttt{time.perf\_counter()} con acumuladores por fase.
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Implementación de Variantes Paralelas}
+\label{sec:variantes}
+% ══════════════════════════════════════════════════════════════════════════════
+
+El PSO tiene dos fases por iteración susceptibles de paralelización: la \textbf{evaluación de fitness} (aplicar la función objetivo a cada partícula) y la \textbf{actualización de velocidades y posiciones}. La actualización es inherentemente secuencial porque depende del estado global \texttt{gbest}, por lo que todas las variantes paralelizan únicamente la evaluación de fitness. La actualización permanece igual en todas las versiones.
+
+\subsection{V0 — Secuencial (baseline)}
+
+La evaluación es un bucle Python puro: se aplica la función objetivo a cada partícula de forma secuencial. Es el baseline contra el que se miden todas las demás variantes.
+
+\begin{lstlisting}
+def evaluate(self, positions: np.ndarray) -> np.ndarray:
+    return np.array([float(self.objective(p)) for p in positions])
+\end{lstlisting}
+
+\textbf{Limitaciones:} no aprovecha múltiples núcleos. Es el más lento en funciones costosas de evaluar.
+
+\subsection{V1 — Hilos con \texttt{ThreadPoolExecutor}}
+
+Se distribuye la evaluación de cada partícula en un hilo separado usando \texttt{ThreadPoolExecutor} de \texttt{concurrent.futures}.
+
+\begin{lstlisting}
+with ThreadPoolExecutor(max_workers=self.n_workers) as executor:
+    results = list(executor.map(self.objective, particles))
+\end{lstlisting}
+
+\textbf{El GIL y su impacto.} El Global Interpreter Lock (GIL) de CPython impide que dos hilos ejecuten bytecode Python simultáneamente. Para funciones benchmark puras (operaciones NumPy), el GIL se libera durante las llamadas a la capa C de NumPy, lo que permite cierto solapamiento real. Sin embargo, el overhead de creación y sincronización de hilos puede superar la ganancia si la evaluación es muy rápida.
+
+\textbf{Limitaciones:} overhead de creación de hilos en cada iteración. El GIL limita el paralelismo real en funciones CPU-bound puras.
+
+\subsection{V2 — Procesos con \texttt{ProcessPoolExecutor}}
+
+Se distribuye la evaluación entre procesos separados del sistema operativo, lo que elude completamente el GIL y permite paralelismo real en múltiples núcleos. Para reducir el overhead de comunicación entre procesos (IPC), se implementa \textbf{batching}: en lugar de enviar una partícula por tarea, se agrupan en lotes (\texttt{chunksize}).
+
+Una optimización clave es que el pool de procesos se crea una sola vez en el constructor y se reutiliza en todas las iteraciones del PSO.
+
+\textbf{Serialización.} La comunicación entre procesos usa pickle. Las funciones benchmark son serializables porque están definidas a nivel de módulo.
+
+\textbf{Limitaciones:} el overhead de IPC y serialización es fijo por iteración. Para funciones muy rápidas de evaluar, este overhead puede hacer V2 más lento que V0.
+
+\subsection{V3 — Asyncio (concurrencia cooperativa)}
+
+Asyncio no es paralelismo real — es concurrencia cooperativa en un único hilo. Tiene sentido cuando la evaluación implica operaciones de I/O con latencia. Para que V3 tenga sentido en el contexto de PSO, se diseña un caso de \textbf{evaluación asimétrica}: cada función benchmark tiene una versión asíncrona que incluye un \texttt{asyncio.sleep(0.001)} que simula la latencia de una consulta a un servicio externo.
+
+\begin{lstlisting}
+async def sphere_async(x: np.ndarray) -> float:
+    await asyncio.sleep(0.001)   # simula latencia I/O
+    return float(np.sum(x ** 2))
+\end{lstlisting}
+
+\textbf{Limitaciones:} solo mejora cuando hay I/O real o latencia simulada. En funciones CPU-bound puras sin \texttt{sleep}, V3 es idéntico o peor que V0.
+
+\subsection{V4 — Vectorización con NumPy}
+
+En lugar de evaluar partículas una a una, se usa \texttt{np.apply\_along\_axis} para aplicar la función objetivo a cada fila de la matriz de posiciones desde la capa C de NumPy, eliminando el bucle Python explícito.
+
+\begin{lstlisting}
+return np.apply_along_axis(self.objective, 1, positions)
+\end{lstlisting}
+
+\textbf{Importante:} \texttt{apply\_along\_axis} no es paralelismo real — sigue evaluando partículas secuencialmente, pero la iteración ocurre en C en lugar de en Python. Esto elimina el overhead del intérprete Python por cada partícula.
+
+\textbf{Limitaciones:} no es paralelismo real. Para una vectorización completa, la función objetivo debería aceptar la matriz entera $(n\_particles \times dim)$ y devolver el vector de fitness directamente.
+
+\subsection{V5 — Joblib (bonus)}
+
+Joblib es la librería de alto nivel que scikit-learn usa internamente para paralelizar cross-validation y grid searches. Abstrae sobre el backend (loky, threading, multiprocessing) y gestiona automáticamente el batching y la serialización.
+
+\begin{lstlisting}
+fitness = Parallel(n_jobs=4, backend="loky", batch_size=10)(
+    delayed(_evaluate_one)(self.objective, positions[i])
+    for i in range(positions.shape[0])
+)
+\end{lstlisting}
+
+El backend \texttt{loky} usa un pool de procesos persistente. No requiere llamada a \texttt{shutdown()} porque Joblib gestiona el pool internamente.
+
+\textbf{Comparación con V2.} Joblib y V2 son conceptualmente equivalentes (ambos usan procesos), pero Joblib elimina el código de gestión manual del pool. Se eligió Joblib frente a Ray/Dask (diseñados para clusters, overhead excesivo en máquina local) y Numba (requiere reescribir funciones con decoradores \texttt{@jit}).
+
+\textbf{Limitaciones:} el warm-up del backend loky añade un coste en la primera llamada.
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Benchmarks y Protocolo Experimental}
+\label{sec:protocolo}
+% ══════════════════════════════════════════════════════════════════════════════
+
+\subsection{Funciones benchmark}
+
+Se usan cuatro funciones estándar de la literatura de optimización global, todas con mínimo global conocido en cero: \textbf{Sphere} (convexa y unimodal, dificultad baja), \textbf{Rosenbrock} (valle curvo estrecho, dificultad media), \textbf{Rastrigin} (altamente multimodal, dificultad alta) y \textbf{Ackley} (multimodal con bordes planos, dificultad alta). Todas se prueban en dimensiones $d \in \{2, 10, 30\}$.
+
+\subsection{Dimensiones y semillas}
+
+Se ejecutan experimentos en tres dimensiones: $d \in \{2, 10, 30\}$, lo que permite observar cómo escala el rendimiento de cada variante con la dimensionalidad del problema. Para cada combinación (función, dimensión, variante) se realizan \textbf{3 ejecuciones independientes} con semillas $s \in \{0, 1, 2\}$, lo que permite reportar distribuciones estadísticas en lugar de valores únicos.
+
+\subsection{Hiperparámetros del PSO}
+
+Los hiperparámetros se mantienen fijos en todos los experimentos para garantizar la comparabilidad entre variantes:
+
+\begin{table}[H]
+\centering
+\caption{Hiperparámetros fijos del PSO en los benchmarks}
+\label{tab:hyperparams}
+\begin{tabular}{ll}
+\toprule
+\textbf{Parámetro} & \textbf{Valor} \\
+\midrule
+Número de partículas   & 50 \\
+Inercia $w$            & 0.7298 \\
+Coeficiente cognitivo $c_1$ & 1.49618 \\
+Coeficiente social $c_2$    & 1.49618 \\
+Iteraciones máximas    & 150 \\
+Escala de velocidad inicial & 0.1 \\
+Política de bounds     & Clamp \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Los valores de $w$, $c_1$ y $c_2$ corresponden a los parámetros de contracción de Clerc y Kennedy, ampliamente adoptados como configuración estable en la literatura.
+
+\subsection{Grid search de hiperparámetros}
+
+Para el análisis de hiperparámetros se ejecuta un grid search reducido sobre $(w, c_1, c_2)$:
+
+\begin{table}[H]
+\centering
+\caption{Grid de hiperparámetros explorados}
+\label{tab:grid}
+\begin{tabular}{ll}
+\toprule
+\textbf{Parámetro} & \textbf{Valores} \\
+\midrule
+Inercia $w$            & $\{0.4,\ 0.7,\ 0.9\}$ \\
+Coeficiente cognitivo $c_1$ & $\{1.0,\ 1.5,\ 2.0\}$ \\
+Coeficiente social $c_2$    & $\{1.0,\ 1.5,\ 2.0\}$ \\
+\midrule
+Combinaciones totales  & $3 \times 3 \times 3 = 27$ \\
+Semillas por combinación & 3 \\
+Iteraciones máximas    & 100 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Resultados}
+\label{sec:resultados}
+% ══════════════════════════════════════════════════════════════════════════════
+
+\subsection{Calidad de convergencia}
+
+Las figuras \ref{fig:conv_sphere}–\ref{fig:conv_ackley} muestran las curvas de convergencia promedio (media sobre 3 semillas) para cada función en las tres dimensiones estudiadas. El resultado más destacado es que \textbf{todas las variantes V0–V5 producen curvas idénticas}: las seis líneas se solapan completamente en todos los plots. Esto confirma experimentalmente que la estrategia de paralelismo no afecta a la calidad del resultado — solo al tiempo de ejecución.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../results/plots/convergence_sphere.png}
+\caption{Curvas de convergencia — Sphere (d=2, 10, 30). Escala logarítmica en el eje Y.}
+\label{fig:conv_sphere}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../results/plots/convergence_rosenbrock.png}
+\caption{Curvas de convergencia — Rosenbrock (d=2, 10, 30).}
+\label{fig:conv_rosenbrock}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../results/plots/convergence_rastrigin.png}
+\caption{Curvas de convergencia — Rastrigin (d=2, 10, 30).}
+\label{fig:conv_rastrigin}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../results/plots/convergence_ackley.png}
+\caption{Curvas de convergencia — Ackley (d=2, 10, 30).}
+\label{fig:conv_ackley}
+\end{figure}
+
+\subsection{Tabla resumen de fitness final}
+
+La Tabla \ref{tab:fitness} recoge el fitness final medio (sobre 3 semillas) de V0 para cada función y dimensión. Los valores son idénticos para V1–V5.
+
+\begin{table}[H]
+\centering
+\caption{Fitness final medio, mínimo y máximo (V0, 3 semillas).}
+\label{tab:fitness}
+\begin{tabular}{llccc}
+\toprule
+\textbf{Función} & & \textbf{d=2} & \textbf{d=10} & \textbf{d=30} \\
+\midrule
+Sphere     & media  & $4.17 \times 10^{-17}$ & $1.25 \times 10^{-7}$  & $2.96 \times 10^{-2}$ \\
+           & mín    & $5.50 \times 10^{-18}$ & $1.34 \times 10^{-8}$  & $1.15 \times 10^{-2}$ \\
+           & máx    & $1.11 \times 10^{-16}$ & $3.35 \times 10^{-7}$  & $4.81 \times 10^{-2}$ \\
+\midrule
+Rosenbrock & media  & $2.69 \times 10^{-9}$  & $5.42$                 & $70.81$               \\
+           & mín    & $2.03 \times 10^{-10}$ & $5.13$                 & $27.70$               \\
+           & máx    & $6.49 \times 10^{-9}$  & $5.70$                 & $100.69$              \\
+\midrule
+Rastrigin  & media  & $5.03 \times 10^{-13}$ & $7.69$                 & $106.33$              \\
+           & mín    & $3.55 \times 10^{-15}$ & $6.25$                 & $88.33$               \\
+           & máx    & $1.12 \times 10^{-12}$ & $10.31$                & $136.24$              \\
+\midrule
+Ackley     & media  & $7.61 \times 10^{-8}$  & $4.45 \times 10^{-3}$  & $3.58$                \\
+           & mín    & $2.72 \times 10^{-8}$  & $1.12 \times 10^{-3}$  & $2.25$                \\
+           & máx    & $1.18 \times 10^{-7}$  & $8.86 \times 10^{-3}$  & $5.61$                \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Sphere converge al mínimo global con alta precisión en todas las dimensiones. Rosenbrock y Rastrigin muestran estancamiento creciente con la dimensión — comportamiento esperado dado el valle estrecho de Rosenbrock y la alta multimodalidad de Rastrigin en d=30 con solo 150 iteraciones.
+
+\subsection{Distribución de fitness final — boxplots}
+
+Las figuras \ref{fig:box_sphere}–\ref{fig:box_ackley} muestran los boxplots del fitness final sobre las 3 semillas. En todas las funciones y dimensiones, las seis cajas (V0–V5) son visualmente idénticas, confirmando que ninguna variante introduce sesgo ni varianza adicional.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../results/plots/boxplot_sphere.png}
+\caption{Distribución del fitness final — Sphere.}
+\label{fig:box_sphere}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../results/plots/boxplot_rosenbrock.png}
+\caption{Distribución del fitness final — Rosenbrock.}
+\label{fig:box_rosenbrock}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../results/plots/boxplot_rastrigin.png}
+\caption{Distribución del fitness final — Rastrigin.}
+\label{fig:box_rastrigin}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../results/plots/boxplot_ackley.png}
+\caption{Distribución del fitness final — Ackley.}
+\label{fig:box_ackley}
+\end{figure}
+
+\subsection{Speedup vs V0}
+
+La Figura \ref{fig:speedup} muestra el speedup de V1–V5 respecto a V0 en cada combinación función/dimensión. La Tabla \ref{tab:speedup} recoge los valores representativos.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../results/plots/speedup_all_variants_vs_v0.png}
+\caption{Speedup de V1–V5 vs V0 (baseline = 1.0). Barras verdes indican mejora; barras de color indican degradación.}
+\label{fig:speedup}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Speedup representativo por variante.}
+\label{tab:speedup}
+\begin{tabular}{lcccccc}
+\toprule
+\textbf{Caso} & \textbf{V1} & \textbf{V2} & \textbf{V3} & \textbf{V4} & \textbf{V5} \\
+\midrule
+Sphere     d=2  & 0.18x & 0.06x & 0.01x & 0.73x & 0.01x \\
+Sphere     d=10 & 0.14x & 0.04x & 0.01x & 0.68x & 0.01x \\
+Sphere     d=30 & 0.15x & 0.05x & 0.01x & 0.87x & 0.01x \\
+Rosenbrock d=10 & 0.23x & 0.08x & 0.01x & 0.90x & 0.02x \\
+Rastrigin  d=10 & 0.22x & 0.07x & 0.01x & 0.56x & 0.02x \\
+Ackley     d=10 & 0.28x & 0.10x & 0.02x & 0.89x & 0.03x \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Ninguna variante supera a V0 en estas condiciones. El análisis detallado se presenta en la Sección \ref{sec:discusion}.
+
+\subsection{Grid search de hiperparámetros}
+
+Se ejecutó el grid search con V0 sobre Sphere (d=10). La Tabla \ref{tab:grid_top5} muestra las cinco mejores combinaciones.
+
+\begin{table}[H]
+\centering
+\caption{Top 5 combinaciones del grid search — Sphere d=10 (V0, 3 seeds, 100 iters).}
+\label{tab:grid_top5}
+\begin{tabular}{ccccc}
+\toprule
+\textbf{\#} & \textbf{w} & \textbf{c1} & \textbf{c2} & \textbf{Fitness medio} \\
+\midrule
+1 & 0.4 & 2.0 & 1.5 & $2.56 \times 10^{-13}$ \\
+2 & 0.4 & 1.0 & 2.0 & $9.62 \times 10^{-12}$ \\
+3 & 0.4 & 1.5 & 1.5 & $1.42 \times 10^{-10}$ \\
+4 & 0.4 & 1.5 & 2.0 & $3.23 \times 10^{-10}$ \\
+5 & 0.7 & 1.0 & 1.0 & $3.61 \times 10^{-10}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+La inercia baja ($w=0.4$) domina el top — favorece la explotación sobre la exploración en una función unimodal como Sphere. La inercia alta ($w=0.9$) ocupa sistemáticamente las últimas posiciones, con el peor resultado ($w=0.9, c_1=2.0, c_2=2.0$) dando un fitness medio de $9.98$, evidenciando divergencia del enjambre.
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Discusión}
+\label{sec:discusion}
+% ══════════════════════════════════════════════════════════════════════════════
+
+\subsection{Por qué ninguna variante supera a V0 en los benchmarks}
+
+El resultado aparentemente sorprendente del speedup chart — ninguna variante paralela mejora a V0 — tiene una explicación directa: \textbf{el coste de evaluación de las funciones benchmark es del orden de microsegundos por partícula}, mientras que el overhead de cualquier mecanismo de paralelismo es del orden de milisegundos.
+
+Para que el paralelismo sea rentable, la relación entre coste de evaluación y overhead de comunicación debe ser favorable. En los benchmarks matemáticos esta relación es $\approx 1000:1$ a favor del overhead. En una función con evaluación costosa (simulación física, consulta a servicio externo, entrenamiento de un modelo ML), la relación se invertiría y las variantes paralelas ganarían claramente.
+
+\subsection{V1 — Threading y el GIL}
+
+V1 obtiene speedups de 0.14x–0.31x. El GIL de CPython impide que dos hilos ejecuten bytecode Python simultáneamente. Para las funciones benchmark, que consisten principalmente en operaciones NumPy (que liberan el GIL durante la ejecución en C), existe algo de solapamiento real, pero el overhead de creación y sincronización de hilos en cada iteración domina. En aplicaciones con I/O real o funciones que pasen la mayor parte del tiempo en código C nativo, V1 sería competitivo.
+
+\subsection{V2 y V5 — Procesos y overhead IPC}
+
+V2 (ProcessPoolExecutor) y V5 (Joblib/loky) obtienen speedups de 0.01x–0.10x. Aunque eluden completamente el GIL al usar procesos separados, el coste de serialización pickle y transferencia IPC por cada lote de partículas supera ampliamente el ahorro computacional para evaluaciones baratas. En la práctica, V2 y V5 son equivalentes en rendimiento, con V5 siendo más simple de usar al no requerir gestión manual del pool.
+
+\subsection{V3 — Asyncio}
+
+V3 es el más lento (0.01x) porque cada evaluación incluye \texttt{await asyncio.sleep(0.001)}, acumulando 50 partículas $\times$ 150 iteraciones $\times$ 1 ms = 7.5 segundos de latencia por run, frente a los $\sim$0.03 segundos de V0. Este diseño es intencionado: V3 modela el caso de evaluación con latencia I/O real. Con \texttt{asyncio.gather}, las 50 evaluaciones se ejecutan concurrentemente en lugar de secuencialmente — en el caso de uso de energía, donde cada evaluación tiene 5 ms de latencia simulada, V3 reduce el tiempo de 250 ms a $\sim$5 ms por iteración.
+
+\subsection{V4 — NumPy y vectorización}
+
+V4 es la variante más competitiva con V0, obteniendo speedups de 0.56x–0.94x. No es paralelismo real — \texttt{np.apply\_along\_axis} evalúa las partículas secuencialmente, pero la iteración ocurre en la capa C de NumPy en lugar de en el intérprete Python, eliminando el overhead del bucle. Una vectorización completa (reescribir las funciones para aceptar matrices enteras) daría speedup real sobre V0.
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Caso de Uso: Optimización Energética de un Edificio}
+\label{sec:caso}
+% ══════════════════════════════════════════════════════════════════════════════
+
+\subsection{Descripción del problema}
+
+Se aplica PSO a un problema real: encontrar la mejor configuración de los sistemas de climatización de un edificio de oficinas para reducir al máximo el consumo energético diario sin sacrificar el confort de los ocupantes.
+
+La idea es sencilla. Un edificio consume energía para mantener una temperatura agradable — calefacción en invierno, refrigeración en verano. Hay varios parámetros que controlan cómo funciona ese sistema: a qué temperatura se quiere mantener el edificio en invierno y en verano, a qué hora se enciende y se apaga, cuánta potencia tiene instalada, y a qué temperatura trabaja el agua del sistema. Una configuración descuidada gasta mucha más energía de la necesaria.
+
+El PSO busca en el espacio de esos seis parámetros la combinación que minimiza el consumo total del día, pero con una restricción importante: no puede simplemente apagar el sistema o poner temperaturas extremas. Si la temperatura de confort en invierno cae por debajo de 20°C, o si el sistema trabaja menos de 8 horas al día, la función objetivo penaliza esa solución para obligar al PSO a respetar el confort mínimo. Esto crea un equilibrio real: bajar la temperatura de invierno ahorra energía, pero solo hasta cierto punto.
+
+Este problema es un buen candidato para PSO por tres razones: el espacio de búsqueda es continuo y tiene interacciones no lineales entre variables (la temperatura del agua afecta al rendimiento tanto de la calefacción como de la refrigeración de forma distinta), no hay gradiente analítico disponible, y hay múltiples combinaciones de parámetros que pueden dar consumos similares.
+
+Los seis parámetros que controla el PSO, junto con sus rangos de búsqueda, son:
+
+\begin{table}[H]
+\centering
+\caption{Parámetros del problema de optimización energética.}
+\label{tab:energy_params_desc}
+\begin{tabular}{clcc}
+\toprule
+\textbf{Variable} & \textbf{Descripción} & \textbf{Mín} & \textbf{Máx} \\
+\midrule
+$x_1$ & Temperatura objetivo en invierno (°C) & 18 & 24 \\
+$x_2$ & Temperatura objetivo en verano (°C)  & 20 & 26 \\
+$x_3$ & Hora de encendido del sistema (h)    &  6 & 10 \\
+$x_4$ & Hora de apagado del sistema (h)      & 17 & 23 \\
+$x_5$ & Potencia máxima instalada (kW)       &  3 & 10 \\
+$x_6$ & Temperatura del agua del sistema (°C)& 35 & 55 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+La función objetivo calcula el consumo total diario en kWh sumando, para cada hora activa del sistema, la energía necesaria para calefacción y refrigeración dividida por el rendimiento del sistema (COP), corregida por la eficiencia en función de la potencia instalada:
+
+\begin{equation}
+f(\mathbf{x}) = \frac{1}{\eta(x_5)}
+\sum_{h=x_3}^{x_4 - 1}
+\Bigl[
+  E_{\text{cal}}(x_1,\, x_6,\, h)
+  +
+  E_{\text{ref}}(x_2,\, x_6,\, h)
+\Bigr]
++ \mathcal{P}(\mathbf{x})
+\end{equation}
+
+donde $\eta(x_5)$ es la eficiencia del sistema según su capacidad instalada, $E_{\text{cal}}$ y $E_{\text{ref}}$ son las demandas de calefacción y refrigeración en cada hora, y $\mathcal{P}(\mathbf{x})$ acumula las penalizaciones de confort.
+
+\subsection{Resultados}
+
+La Tabla \ref{tab:energy_results} muestra los resultados de todas las variantes sobre el caso de uso.
+
+\begin{table}[H]
+\centering
+\caption{Resultados del caso de uso de energía — todas las variantes, semilla 42, 200 iteraciones.}
+\label{tab:energy_results}
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Variante} & \textbf{Energía (kWh)} & \textbf{Ahorro (kWh)} & \textbf{Ahorro (\%)} & \textbf{Iters} & \textbf{Tiempo (s)} \\
+\midrule
+V0 Sequential & 12.40 & 79.65 & 86.5\% & 200 & 0.142 \\
+V1 Threading  & 12.40 & 79.65 & 86.5\% & 200 & 0.514 \\
+V2 Processes  & 12.40 & 79.65 & 86.5\% & 200 & 1.088 \\
+V3 Asyncio    & 12.40 & 79.65 & 86.5\% & 200 & 3.530 \\
+V4 NumPy      & 12.40 & 79.65 & 86.5\% & 200 & 0.138 \\
+V5 Joblib     & 12.40 & 79.65 & 86.5\% & 200 & 3.253 \\
+\midrule
+\textit{Default} & \textit{92.04} & \textit{—} & \textit{—} & \textit{—} & \textit{—} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+La configuración óptima encontrada por PSO se muestra en la Tabla \ref{tab:energy_params}.
+
+\begin{table}[H]
+\centering
+\caption{Comparación de parámetros: configuración por defecto vs óptimo PSO.}
+\label{tab:energy_params}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Parámetro} & \textbf{Por defecto} & \textbf{PSO óptimo} & \textbf{Cambio} \\
+\midrule
+Temperatura invierno (°C) & 23.00 & 19.88 & $-3.12$ \\
+Temperatura verano (°C)   & 21.00 & 25.15 & $+4.15$ \\
+Hora de encendido (h)     &  7.00 &  9.00 & $+2.00$ \\
+Hora de apagado (h)       & 22.00 & 17.00 & $-5.00$ \\
+Potencia máxima (kW)      & 10.00 &  6.00 & $-4.00$ \\
+Temperatura del agua (°C) & 55.00 & 38.05 & $-16.95$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../results/energy/energy_optimisation_results.png}
+\caption{Izquierda: consumo horario por defecto (rojo) vs óptimo PSO (azul). Derecha: comparación de parámetros.}
+\label{fig:energy}
+\end{figure}
+
+\subsection{Interpretación de los resultados}
+
+Los parámetros óptimos tienen una lectura directa. El PSO reduce la temperatura de invierno hasta casi el límite de confort (19.88°C frente a los 20°C de umbral), porque cualquier grado menos de calefacción ahorra energía y el algoritmo llega exactamente al punto donde el ahorro y la penalización se equilibran. La temperatura de verano sube a 25.15°C — ligeramente por encima del umbral de confort de 25°C — porque el ahorro en refrigeración justifica cruzarlo marginalmente. Las horas de operación se reducen de 15 a 8, que es el mínimo permitido y la mayor fuente de ahorro. La potencia instalada converge a 6 kW (óptimo de eficiencia del sistema) y la temperatura del agua baja a 38°C para mejorar el rendimiento de la calefacción.
+
+El ahorro total del 86.5\% refleja que la configuración por defecto representa un edificio sin ningún tipo de gestión energética activa — horarios muy extendidos, temperaturas agresivas y un sistema sobredimensionado. En ese contexto, el ahorro obtenido por PSO es físicamente justificado y coherente con los rangos que reporta la literatura para edificios comerciales con optimización de controles.
+
+\end{document}

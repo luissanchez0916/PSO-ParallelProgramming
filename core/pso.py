@@ -22,8 +22,8 @@ logger = logging.getLogger(__name__)
 
 class PSO:
     """
-    PSO canónico (gbest) para minimizar funciones continuas con límites tipo caja.
-    El core no cambia entre variantes: solo se intercambia el evaluator y/o bounds_policy.
+    Canonical PSO (gbest) for minimizing continuous functions with box-type bounds.
+    The core remains unchanged across variants: only the evaluator and bounds_policy are swapped.
     """
 
     def __init__(
@@ -43,6 +43,7 @@ class PSO:
         seed=None,
         evaluator=None,
         bounds_policy=None,
+        save_trajectory: bool = False,
     ) -> None:
 
         self.objective = objective
@@ -53,14 +54,14 @@ class PSO:
 
         #Check that “lower” is the correct size
         if self.lower.shape != (self.dim,) or self.upper.shape != (self.dim,):
-            raise ValueError("lower y upper deben tener shape (dim,)")
+            raise ValueError("lower and upper must have shape (dim,)")
         #Check that lower < upper in each dimension
         if not np.all(self.lower < self.upper):
-            raise ValueError("Cada lower[i] debe ser estrictamente menor que upper[i]")
+            raise ValueError("each lower[i] must be < than upper[i]")
 
         self.n_particles = int(n_particles)
         if self.n_particles <= 0:
-            raise ValueError("n_particles debe ser > 0")
+            raise ValueError("n_particles must be > 0")
 
         self.w = float(w)
         self.c1 = float(c1)
@@ -68,23 +69,24 @@ class PSO:
 
         self.max_iters = int(max_iters)
         if self.max_iters <= 0:
-            raise ValueError("max_iters debe ser > 0")
+            raise ValueError("max_iters must be > 0")
 #####
         self.tol = tol
         self.stagnation_iters = stagnation_iters
 
         self.v_init_scale = float(v_init_scale)
         if self.v_init_scale <= 0:
-            raise ValueError("v_init_scale debe ser > 0")
+            raise ValueError("v_init_scale must be > 0")
 
         self.range = self.upper - self.lower
         self.rng = np.random.default_rng(seed)
 #####
         self.evaluator = evaluator if evaluator is not None else Evaluator(self.objective)
         self.bounds_policy = bounds_policy if bounds_policy is not None else ClampBounds()
+        self.save_trajectory = save_trajectory
 
         logger.info(
-            "PSO inicializado | dim=%d | n_particles=%d | w=%.4f | c1=%.4f | c2=%.4f"
+            "PSO completed | dim=%d | n_particles=%d | w=%.4f | c1=%.4f | c2=%.4f"
             " | max_iters=%d | seed=%s | evaluator=%s",
             self.dim, self.n_particles, self.w, self.c1, self.c2,
             self.max_iters, seed, type(self.evaluator).__name__,
@@ -109,9 +111,9 @@ class PSO:
         return Swarm(x, v, pbest_x, pbest_f, gbest_x, gbest_f, n, d)
 
     def run(self) -> dict[str, Any]:
-        logger.info("Iniciando run PSO")
+        logger.info("Starting run PSO")
 
-        # tiempo total del run
+        #total run time
         t_total_start = time.perf_counter()
 
         swarm = self._init_swarm()
@@ -122,10 +124,15 @@ class PSO:
             "mean_fitness": [],
         }
 
+        #trajectory fields only allocated when requested (avoid memory cost on normal runs)
+        if self.save_trajectory:
+            history["positions"] = []
+            history["gbest_x"]   = []
+
         best_so_far = float(swarm.gbest_f)
         no_improve  = 0
 
-        # acumuladores de tiempo
+        #time acumulators
         t_eval_total   = 0.0
         t_update_total = 0.0
 
@@ -171,6 +178,11 @@ class PSO:
             history["best_fitness"].append(float(swarm.gbest_f))
             history["mean_fitness"].append(float(np.mean(fitness)))
 
+            #save particle positions and global best for animation (only when requested)
+            if self.save_trajectory:
+                history["positions"].append(swarm.x.copy())
+                history["gbest_x"].append(swarm.gbest_x.copy())
+
             if it % 10 == 0 or it == self.max_iters - 1:
                 logger.debug(
                     "iter=%d | best_fitness=%.6e | mean_fitness=%.6e",
@@ -192,13 +204,13 @@ class PSO:
                     no_improve += 1
 
             if self.stagnation_iters is not None and no_improve >= self.stagnation_iters:
-                logger.info("Parada por estancamiento en iteración %d", it)
+                logger.info("Stopped due to iteration stagnation %d", it)
                 break
 
         t_total = time.perf_counter() - t_total_start
 
         logger.info(
-            "Run finalizado | iters=%d | best_fitness=%.6e"
+            "Run completed | iters=%d | best_fitness=%.6e"
             " | t_total=%.4fs | t_eval=%.4fs | t_update=%.4fs",
             len(history["iter"]), float(swarm.gbest_f),
             t_total, t_eval_total, t_update_total,

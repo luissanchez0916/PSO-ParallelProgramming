@@ -1,0 +1,272 @@
+[
+  {
+    "w": 0.4,
+    "c1": 2.0,
+    "c2": 1.5,
+    "n_particles": 50,
+    "max_iters": 100,
+    "best_fitness_mean": 2.558261206453163e-13,
+    "best_fitness_min": 8.457956419314832e-16,
+    "best_fitness_max": 1.0855876186980557e-12
+  },
+  {
+    "w": 0.4,
+    "c1": 1.0,
+    "c2": 2.0,
+    "n_particles": 50,
+    "max_iters": 100,
+    "best_fitness_mean": 9.615555783089409e-12,
+    "best_fitness_min": 1.898407245409019e-12,
+    "best_fitness_max": 1.7778034245219756e-11
+  },
+  {
+    "w": 0.4,
+    "c1": 1.5,
+    "c2": 1.5,
+    "n_particles": 50,
+    "max_iters": 100,
+    "best_fitness_mean": 1.4190441650043118e-10,
+    "best_fitness_min": 3.0043170769047903e-15,
+    "best_fitness_max": 6.112355541295407e-10
+  },
+  {
+    "w": 0.4,
+    "c1": 1.5,
+    "c2": 2.0,
+    "n_particles": 50,
+    "max_iters": 100,
+    "best_fitness_mean": 3.2302554415289775e-10,
+    "best_fitness_min": 2.3188422877958254e-11,
+    "best_fitness_max": 1.3304203557694977e-09
+  },
+  {
+    "w": 0.7,
+    "c1": 1.0,
+    "c2": 1.0,
+    "n_particles": 50,
+    "max_iters": 100,
+    "best_fitness_mean": 3.608398279269262e-10,
+    "best_fitness_min": 2.1033010706519347e-10,
+    "best_fitness_max": 6.510792043746336e-10
+  },
+  {
+    "w": 0.7,
+    "c1": 1.5,
+    "c2": 1.0,
+    "n_particles": 50,
+    "max_iters": 100,
+    "best_fitness_mean": 1.7791380230954993e-09,
+    "best_fitness_min": 2.0551755664020162e-10,
+    "best_fitness_max": 4.105050342217387e-09
+  },
+  {
+    "w": 0.4,
+    "c1": 1.0,
+    "c2": 1.5,
+    "n_particles": 50,
+    "max_iters": 100,
+    "best_fitness_mean": 1.661117404149175e-07,
+    "best_fitness_min": 2.555066649977213e-16,
+    "best_fitness_max": 4.727819506370497e-07
+  },
+  {
+    "w": 0.4,
+    "c1": 2.0,
+    "c2": 2.0,
+    "n_particles": 50,
+    "max_iters": 100,
+    "best_fitness_mean": 1.7285961034303e-07,
+    "best_fitness_min": 6.997628789655885e-09,
+    "best_fitness_max": 4.4451073640329634e-07
+  },
+  {
+    "w": 0.7,
+    "c1": 1.0,
+    "c2": 1.5,
+    "n_particles": 50,
+    "max_iters": 100,
+    "best_fitness_mean": 3.031119055928132e-07,
+    "best_fitness_min": 1.742085998291669e-08,
+    "best_fitness_max": 1.130349870456741e-06
+  },
+  {
+    "w": 0.7,
+    "c1": 2.0,
+    "c2": 1.0,
+    "n_particles": 50,
+    "max_iters": 100,
+    "best_fitness_mean": 3.1644623397188994e-07,
+    "best_fitness_min": 1.1363294379087624e-07,
+    "best_fitness_max": 6.144792408038716e-07
+  },
+  {
+    "w": 0.7,
+    "c1": 1.5,
+    "c2": 1.5,
+    "n_particles": 50,
+    "max_iters": 100,
+    "best_fitness_mean": 9.79087842438636e-06,
+    "best_fitness_min": 2.6592688083125183e-06,
+    "best_fitness_max": 1.841027178420159e-05
+  },
+  {
+    "w": 0.7,
+    "c1": 1.0,
+    "c2": 2.0,
+    "n_particles": 50,
+    "max_iters": 100,
+    "best_fitness_mean": 0.00012455973677108907,
+    "best_fitness_min": 4.812101672403509e-05,
+    "best_fitness_max": 0.00020437941572581432
+  },
+  {
+    "w": 0.4,
+    "c1": 2.0,
+    "c2": 1.0,
+    "n_particles": 50,
+    "max_iters": 100,
+    "best_fitness_mean": 0.00033914250733335454,
+    "best_fitness_min": 4.191814446000954e-07,
+    "best_fitness_max": 0.0013202090526289025
+  },
+  {
+    "w": 0.7,
+    "c1": 2.0,
+    "c2": 1.5,
+    "n_particles": 50,
+    "max_iters": 100,
+    "best_fitness_mean": 0.0007883310689638945,
+    "best_fitness_min": 0.0004389083344240121,
+    "best_fitness_max": 0.0021304263013646437
+  },
+  {
+    "w": 0.7,
+    "c1": 1.5,
+    "c2": 2.0,
+    "n_particles": 50,
+    "max_iters": 100,
+    "best_fitness_mean": 0.004227198684218149,
+    "best_fitness_min": 0.0006570631555351614,
+    "best_fitness_max": 0.011184703018911328
+  },
+  {
+    "w": 0.9,
+    "c1": 1.0,
+    "c2": 1.0,
+    "n_particles": 50,
+    "max_iters": 100,
+    "best_fitness_mean": 0.03384485711763947,
+    "best_fitness_min": 0.011911621403741529,
+    "best_fitness_max": 0.05359149554373326
+  },
+  {
+    "w": 0.4,
+    "c1": 1.5,
+    "c2": 1.0,
+    "n_particles": 50,
+    "max_iters": 100,
+    "best_fitness_mean": 0.046718540280649076,
+    "best_fitness_min": 2.0510699413906367e-05,
+    "best_fitness_max": 0.20425698459153155
+  },
+  {
+    "w": 0.4,
+    "c1": 1.0,
+    "c2": 1.0,
+    "n_particles": 50,
+    "max_iters": 100,
+    "best_fitness_mean": 0.050338986842122714,
+    "best_fitness_min": 0.001570849017717632,
+    "best_fitness_max": 0.15789174798539624
+  },
+  {
+    "w": 0.7,
+    "c1": 2.0,
+    "c2": 2.0,
+    "n_particles": 50,
+    "max_iters": 100,
+    "best_fitness_mean": 0.2860789290711347,
+    "best_fitness_min": 0.1722917536962523,
+    "best_fitness_max": 0.39455740499318037
+  },
+  {
+    "w": 0.9,
+    "c1": 1.5,
+    "c2": 1.0,
+    "n_particles": 50,
+    "max_iters": 100,
+    "best_fitness_mean": 0.2916097576145271,
+    "best_fitness_min": 0.19548852029499186,
+    "best_fitness_max": 0.39286862229699643
+  },
+  {
+    "w": 0.9,
+    "c1": 1.0,
+    "c2": 1.5,
+    "n_particles": 50,
+    "max_iters": 100,
+    "best_fitness_mean": 0.6494538326109955,
+    "best_fitness_min": 0.23742159399674578,
+    "best_fitness_max": 0.9593597134057661
+  },
+  {
+    "w": 0.9,
+    "c1": 2.0,
+    "c2": 1.0,
+    "n_particles": 50,
+    "max_iters": 100,
+    "best_fitness_mean": 1.046869860921714,
+    "best_fitness_min": 0.6159275393407746,
+    "best_fitness_max": 1.684046130783889
+  },
+  {
+    "w": 0.9,
+    "c1": 1.5,
+    "c2": 1.5,
+    "n_particles": 50,
+    "max_iters": 100,
+    "best_fitness_mean": 1.4049417566991358,
+    "best_fitness_min": 0.4374624988048762,
+    "best_fitness_max": 2.3437053630643003
+  },
+  {
+    "w": 0.9,
+    "c1": 1.0,
+    "c2": 2.0,
+    "n_particles": 50,
+    "max_iters": 100,
+    "best_fitness_mean": 3.4137188924981077,
+    "best_fitness_min": 1.8492381400588052,
+    "best_fitness_max": 7.4156451252661135
+  },
+  {
+    "w": 0.9,
+    "c1": 2.0,
+    "c2": 1.5,
+    "n_particles": 50,
+    "max_iters": 100,
+    "best_fitness_mean": 3.476394720413739,
+    "best_fitness_min": 1.7233869461146165,
+    "best_fitness_max": 5.166924137786334
+  },
+  {
+    "w": 0.9,
+    "c1": 1.5,
+    "c2": 2.0,
+    "n_particles": 50,
+    "max_iters": 100,
+    "best_fitness_mean": 5.608942553316107,
+    "best_fitness_min": 2.456693787228064,
+    "best_fitness_max": 7.848212752904767
+  },
+  {
+    "w": 0.9,
+    "c1": 2.0,
+    "c2": 2.0,
+    "n_particles": 50,
+    "max_iters": 100,
+    "best_fitness_mean": 9.980727008855293,
+    "best_fitness_min": 7.423188710559341,
+    "best_fitness_max": 14.726342762356037
+  }
+]

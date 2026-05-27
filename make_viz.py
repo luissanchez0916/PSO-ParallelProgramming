@@ -14,6 +14,8 @@ import logging
 
 from storage.load import load_run
 from viz.plots import plot_convergencia, plot_boxplots, plot_speedup
+from viz.animation import make_animation
+from objectives.benchmarks import sphere, rosenbrock, rastrigin, ackley
 
 #logging configuration
 logging.basicConfig(
@@ -27,6 +29,9 @@ logger = logging.getLogger(__name__)
 RESULTS_V0 = "results/benchmarks_v0"
 RESULTS_V1 = "results/benchmarks_v1"
 RESULTS_V2 = "results/benchmarks_v2"
+RESULTS_V3 = "results/benchmarks_v3"
+RESULTS_V4 = "results/benchmarks_v4"
+RESULTS_V5 = "results/benchmarks_v5"
 OUTPUT_DIR = "results/plots"
 
 
@@ -60,25 +65,46 @@ def main() -> None:
     runs_v0 = load_all_runs(RESULTS_V0)
     runs_v1 = load_all_runs(RESULTS_V1)
     runs_v2 = load_all_runs(RESULTS_V2)
+    runs_v3 = load_all_runs(RESULTS_V3)
+    runs_v4 = load_all_runs(RESULTS_V4)
+    runs_v5 = load_all_runs(RESULTS_V5)
 
     if not runs_v0:
         logger.error("No V0 results found. Run run_benchmarks.py first.")
         return
 
-    #convergence curves V0, V1, V2 on the same plot per function
-    plot_convergencia(runs_v0, runs_v1, runs_v2, OUTPUT_DIR)
+    #convergence curves V0, V1, V2, V3, V4 on the same plot per function
+    plot_convergencia(runs_v0, runs_v1, runs_v2, runs_v3, runs_v4, runs_v5, OUTPUT_DIR)
     logger.info("Convergence curves saved")
 
-    #boxplots V0, V1, V2 side by side per function
-    plot_boxplots(runs_v0, runs_v1, runs_v2, OUTPUT_DIR)
+    #boxplots of final fitness distribution per function and dimension
+    plot_boxplots(runs_v0, runs_v1, runs_v2, runs_v3, runs_v4, runs_v5, OUTPUT_DIR)
     logger.info("Boxplots saved")
 
-    #speedup chart V1 and V2 vs V0 baseline
-    if runs_v1 and runs_v2:
-        plot_speedup(runs_v0, runs_v1, runs_v2, OUTPUT_DIR)
+    #speedup chart V1, V2, V3, V4 and V5 vs V0 baseline
+    if runs_v1 and runs_v2 and runs_v3 and runs_v4 and runs_v5:
+        plot_speedup(runs_v0, runs_v1, runs_v2, runs_v3, runs_v4, runs_v5, OUTPUT_DIR)
         logger.info("Speedup chart saved")
     else:
-        logger.warning("Missing V1 or V2 results. speedup chart skipped")
+        logger.warning("Missing results for one or more variants. Speedup chart skipped")
+
+    #swarm animations for d=2 — one GIF per benchmark function
+    logger.info("Generating swarm animations (d=2)...")
+    animations = [
+        ("sphere",     sphere,     -5.12,  5.12),
+        ("rosenbrock", rosenbrock, -2.048, 2.048),
+        ("rastrigin",  rastrigin,  -5.12,  5.12),
+        ("ackley",     ackley,     -32.0,  32.0),
+    ]
+    for func_name, func, lower_val, upper_val in animations:
+        make_animation(
+            func       = func,
+            func_name  = func_name,
+            lower_val  = lower_val,
+            upper_val  = upper_val,
+            output_dir = OUTPUT_DIR,
+        )
+    logger.info("Swarm animations saved")
 
     logger.info("=== All visualisations saved to %s ===", OUTPUT_DIR)
 
